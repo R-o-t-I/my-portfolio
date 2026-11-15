@@ -12,6 +12,7 @@ type Localized = { ru?: string; en?: string } | null;
 
 type LogEntry = {
   id: string;
+  actor_id: string | null;
   actor_role: string | null;
   action: string;
   table_name: string;
@@ -44,7 +45,8 @@ const LABEL_EXTRACTORS: Record<
     const name = (row.name as Localized) ?? null;
     return name?.ru || name?.en || null;
   },
-  admin_users: (row) => (row.email as string | null) ?? null,
+  admin_users: (row) =>
+    (row.email as string | null) ?? (row.user_id as string | null) ?? null,
   contacts: (row) =>
     (row.name as string | null) ?? (row.email as string | null) ?? null,
 };
@@ -59,7 +61,12 @@ const loadDisplayNames = async (
   // Имя собираем из названий обеих таблиц
   const linkPairs = new Map<string, { projectId: string; skillId: string }>();
 
+  // Авторы изменений: все уникальные actor_id из журнала
+  const actorIds = new Set<string>();
+
   for (const entry of logs) {
+    if (entry.actor_id) actorIds.add(entry.actor_id);
+
     if (!entry.record_id) continue;
 
     if (entry.table_name === "project_skills") {
@@ -79,19 +86,34 @@ const loadDisplayNames = async (
 
   const names = new Map<string, string>();
 
-  await Promise.all(
-    [...idsByTable.entries()].map(async ([table, ids]) => {
-      const { data } = await supabase
-        .from(table)
-        .select("*")
-        .in("id", [...ids]);
+  const loadJobs = [...idsByTable.entries()].map(async ([table, ids]) => {
+    const { data } = await supabase
+      .from(table)
+      .select("*")
+      .in("id", [...ids]);
 
-      for (const row of ((data ?? []) as Record<string, unknown>[]) || []) {
-        const label = LABEL_EXTRACTORS[table](row);
-        if (label) names.set(`${table}:${String(row.id)}`, label);
-      }
-    }),
-  );
+    for (const row of ((data ?? []) as Record<string, unknown>[]) || []) {
+      const label = LABEL_EXTRACTORS[table](row);
+      if (label) names.set(`${table}:${String(row.id)}`, label);
+    }
+  });
+
+  // Авторы: email достаёт RPC admin_actor_emails — в admin_users нет email,
+  // а auth.users напрямую через PostgREST не отдаётся
+  const actorJob = (async () => {
+    if (actorIds.size === 0) return;
+
+    const { data } = await supabase.rpc("admin_actor_emails", {
+      ids: [...actorIds],
+    });
+
+    for (const row of ((data ?? []) as { user_id: string; email: string }[]) ||
+      []) {
+      if (row.email) names.set(`actor:${row.user_id}`, row.email);
+    }
+  })();
+
+  await Promise.all([...loadJobs, actorJob]);
 
   // Связки: вытягиваем названия проектов и навыков, склеиваем «проект — навык»
   if (linkPairs.size > 0) {
@@ -239,7 +261,7 @@ export const AdminLogs = () => {
       const { data, error: fetchError } = await supabase
         .from("admin_audit_log")
         .select(
-          "id, actor_role, action, table_name, record_id, record_label, changed_fields, created_at",
+          "id, actor_id, actor_role, action, table_name, record_id, record_label, changed_fields, created_at",
         )
         .order("created_at", { ascending: false })
         .limit(200);
@@ -316,27 +338,35 @@ export const AdminLogs = () => {
               const object = formatObject(entry);
               const isObjectExpanded = expanded.has(`${entry.id}:object`);
               const isChangesExpanded = expanded.has(`${entry.id}:changes`);
+              const actorName =
+                entry.actor_id ? names.get(`actor:${entry.actor_id}`) : null;
 
               return (
                 <tr key={entry.id}>
                   <td className={styles.time}>
                     {formatTime(entry.created_at)}
                   </td>
-                  <td>{entry.actor_role ?? "—"}</td>
+                  <td className={styles.role}>
+                    {entry.actor_role ?? "—"}
+                    {actorName && (
+                      <div className={styles.actor}>{actorName}</div>
+                    )}
+                  </td>
                   <td>
                     {describeAuditAction(entry.action, entry.table_name, t)}
                   </td>
                   <td
                     className={
                       isObjectExpanded ?
-                        `${styles.changes} ${styles.changesExpanded}`
-                      : styles.changes
+                        `${styles.changes} ${styles.object} ${styles.changesExpanded}`
+                      : `${styles.changes} ${styles.object}`
                     }
                     title={object.full}
                     onClick={() => toggleExpanded(`${entry.id}:object`)}
                   >
                     {isObjectExpanded ? object.full : object.label}
                   </td>
+
                   <td
                     className={
                       isChangesExpanded ?
