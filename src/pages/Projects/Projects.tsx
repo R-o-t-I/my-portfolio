@@ -168,7 +168,8 @@ export const Projects = () => {
     const idsWithPublished = new Set(
       projects
         .filter((project) => project.status === "published")
-        .map((project) => project.category_id as string),
+        .map((project) => project.category_id)
+        .filter((id): id is string => id !== null),
     );
     return categories.filter((cat) => idsWithPublished.has(cat.id));
   }, [projects, categories]);
@@ -189,7 +190,7 @@ export const Projects = () => {
 
       {!isLoading ?
         <div className={styles.filters_row}>
-          {projects.length > 0 && (
+          {visibleCategories.length > 0 && (
             <Tabs
               selectedId={selectedCategorySlug}
               onSelectedIdChange={(id: string | number) =>

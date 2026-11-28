@@ -1,4 +1,4 @@
-import React, { StrictMode, lazy, Suspense } from "react";
+import React, { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
@@ -20,16 +20,39 @@ import {
   Projects,
 } from "@/pages";
 
-import {
-  AdminLayout,
-  AdminLoginPage,
-  AdminDashboard,
-  AdminProjects,
-  AdminSkills,
-  AdminContacts,
-  AdminLogs,
-  ProtectedRoute,
-} from "@/pages/Admin";
+// === АДМИНКА: ленивая загрузка ===
+// Vite выносит импортированный модуль в отдельный чанк, который
+// скачивается только при первом переходе на админ-маршруты.
+// Публичный бандл от админ-кода полностью избавлен.
+const AdminLayout = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminLayout })),
+);
+const AdminLoginPage = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminLoginPage })),
+);
+const AdminDashboard = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminDashboard })),
+);
+const AdminProjects = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminProjects })),
+);
+const AdminSkills = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminSkills })),
+);
+const AdminContacts = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminContacts })),
+);
+const AdminLogs = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.AdminLogs })),
+);
+const ProtectedRoute = lazy(() =>
+  import("@/pages/Admin").then((m) => ({ default: m.ProtectedRoute })),
+);
+
+// Обёртка для ленивых компонентов: единый fallback на все чанки
+const Lazy = ({ children }: { children: React.ReactNode }) => (
+  <Suspense fallback={<Loading />}>{children}</Suspense>
+);
 
 const router = createBrowserRouter([
   {
@@ -53,20 +76,70 @@ const router = createBrowserRouter([
 
   {
     path: "/admin/login",
-    element: <AdminLoginPage />,
+    errorElement: <GlobalError />,
+    element: (
+      <Lazy>
+        <AdminLoginPage />
+      </Lazy>
+    ),
   },
   {
-    element: <ProtectedRoute />,
+    element: (
+      <Lazy>
+        <ProtectedRoute />
+      </Lazy>
+    ),
+    errorElement: <GlobalError />,
     children: [
       {
         path: "/admin",
-        element: <AdminLayout />,
+        errorElement: <GlobalError />,
+        element: (
+          <Lazy>
+            <AdminLayout />
+          </Lazy>
+        ),
         children: [
-          { index: true, element: <AdminDashboard /> },
-          { path: "projects", element: <AdminProjects /> },
-          { path: "skills", element: <AdminSkills /> },
-          { path: "contacts", element: <AdminContacts /> },
-          { path: "logs", element: <AdminLogs /> },
+          {
+            index: true,
+            element: (
+              <Lazy>
+                <AdminDashboard />
+              </Lazy>
+            ),
+          },
+          {
+            path: "projects",
+            element: (
+              <Lazy>
+                <AdminProjects />
+              </Lazy>
+            ),
+          },
+          {
+            path: "skills",
+            element: (
+              <Lazy>
+                <AdminSkills />
+              </Lazy>
+            ),
+          },
+          {
+            path: "contacts",
+            element: (
+              <Lazy>
+                <AdminContacts />
+              </Lazy>
+            ),
+          },
+          {
+            path: "logs",
+            element: (
+              <Lazy>
+                <AdminLogs />
+              </Lazy>
+            ),
+          },
           // Неизвестные админ-пути — на дашборд, а не пустой сайдбар
           { path: "*", element: <Navigate to="/admin" replace /> },
         ],

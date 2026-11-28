@@ -11,24 +11,25 @@ interface SkillsSectionProps {
   id?: string;
 }
 
+// Честный тип: оба поля опциональны, JSONB в базе может быть null
 interface LocalizedField {
-  ru: string;
+  ru?: string | null;
   en?: string | null;
 }
 
 interface SkillCategory {
   id: string;
   display_order: number;
-  name: LocalizedField;
-  icon: LocalizedField;
+  name: LocalizedField | null;
+  icon: LocalizedField | null;
   icon_color: string | null;
 }
 
 interface SkillItem {
   id: string;
   display_order: number;
-  name: LocalizedField;
-  skill_icon: LocalizedField;
+  name: LocalizedField | null;
+  skill_icon: LocalizedField | null;
   skill_icon_color: string | null;
   category_id: string | null;
   category: SkillCategory | null;
@@ -102,10 +103,11 @@ export const SkillsSection = ({ id }: SkillsSectionProps) => {
       {isLoading ?
         <p className={styles.loading}>{t("common.loading")}</p>
       : sortedCategories.map(({ info, items }) => {
-          // Извлекаем локализованные данные категории на клиенте
-          const categoryName = info.name[currentLang] || info.name.ru;
-          const categoryIcon = info.icon[currentLang] || info.icon.ru;
-          // ИСПРАВЛЕНО: SVG из базы проходит через санитайзер перед вставкой
+          // Безопасное извлечение локализованных полей категории:
+          // null в JSONB больше не роняет рендер
+          const categoryName = info.name?.[currentLang] ?? info.name?.ru ?? "";
+          const categoryIcon = info.icon?.[currentLang] ?? info.icon?.ru ?? "";
+          // SVG из базы проходит через санитайзер перед вставкой
           const safeCategoryIcon = sanitizeIcon(categoryIcon);
 
           return (
@@ -123,11 +125,11 @@ export const SkillsSection = ({ id }: SkillsSectionProps) => {
 
               <div className={styles.skills_grid}>
                 {items.map((item) => {
-                  // Извлекаем локализованные данные каждого навыка
-                  const skillName = item.name[currentLang] || item.name.ru;
+                  const skillName =
+                    item.name?.[currentLang] ?? item.name?.ru ?? "";
                   const skillIcon =
-                    item.skill_icon[currentLang] || item.skill_icon.ru;
-                  // ИСПРАВЛЕНО: и иконки навыков тоже санитизируем
+                    item.skill_icon?.[currentLang] ?? item.skill_icon?.ru ?? "";
+                  // Иконки навыков тоже санитизируем
                   const safeSkillIcon = sanitizeIcon(skillIcon);
 
                   return (
