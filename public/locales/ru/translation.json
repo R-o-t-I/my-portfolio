@@ -300,6 +300,10 @@
       "ok": "Одноклассники",
       "github": "GitHub"
     },
+    "gallery_type": {
+      "image": "Изображение",
+      "video": "Видео"
+    },
     "field": {
       "slug": "Ссылка на проект*",
       "created_at": "Дата выхода проекта",
@@ -320,7 +324,10 @@
       "link_type": "Тип ссылки",
       "link_text_ru": "Подпись (RU)",
       "link_text_en": "Подпись (EN)",
+      "gallery_type": "Тип",
       "gallery_image": "Изображение {{number}}",
+      "gallery_video": "Видео {{number}}",
+      "gallery_poster": "Постер (кадр-обложка)",
       "gallery_title_ru": "Подпись (RU)",
       "gallery_title_en": "Подпись (EN)",
       "gallery_category_id": "Категория (id, например ios)",
@@ -342,6 +349,7 @@
     "action": {
       "add": "Добавить",
       "add_link": "+ Ссылка",
+      "remove": "Убрать",
       "remove_image": "✕ Убрать изображение",
       "add_image": "+ Изображение",
       "add_project": "Добавить проект",
@@ -352,7 +360,9 @@
       "delete_confirm": "Удалить проект «{{name}}»?",
       "save_draft": "Сохранить черновик",
       "revert_to_draft": "Вернуть в черновик",
-      "publish": "Опубликовать проект"
+      "publish": "Опубликовать проект",
+      "move_up": "Выше",
+      "move_down": "Ниже"
     },
     "error": {
       "skills_sync_failed": "Не удалось синхронизировать навыки",
@@ -384,7 +394,10 @@
       "delete_category_with_skills_one": "В категории «{{name}}» {{count}} навык. Удалить категорию вместе с ними?",
       "delete_category_with_skills_few": "В категории «{{name}}» {{count}} навыка. Удалить категорию вместе с ними?",
       "delete_category_with_skills_many": "В категории «{{name}}» {{count}} навыков. Удалить категорию вместе с ними?",
-      "delete_category_with_skills_other": "В категории «{{name}}» {{count}} навыка. Удалить категорию вместе с ними?"
+      "delete_category_with_skills_other": "В категории «{{name}}» {{count}} навыка. Удалить категорию вместе с ними?",
+      "file_type": "Недопустимый тип файла",
+      "file_too_large": "Файл слишком большой — максимум 50 МБ",
+      "file_upload": "Не удалось загрузить файл"
     },
     "upload": {
       "label_remove": "Убрать изображение",

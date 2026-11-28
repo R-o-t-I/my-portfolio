@@ -294,6 +294,10 @@
       "ok": "Odnoklassniki",
       "github": "GitHub"
     },
+    "gallery_type": {
+      "image": "Image",
+      "video": "Video"
+    },
     "field": {
       "slug": "Project slug*",
       "created_at": "Release date",
@@ -314,7 +318,10 @@
       "link_type": "Link type",
       "link_text_ru": "Caption (RU)",
       "link_text_en": "Caption (EN)",
+      "gallery_type": "Type",
       "gallery_image": "Image {{number}}",
+      "gallery_video": "Video {{number}}",
+      "gallery_poster": "Poster (cover frame)",
       "gallery_title_ru": "Caption (RU)",
       "gallery_title_en": "Caption (EN)",
       "gallery_category_id": "Category (id, e.g. ios)",
@@ -336,6 +343,7 @@
     "action": {
       "add": "Add",
       "add_link": "+ Link",
+      "remove": "Remove",
       "remove_image": "✕ Remove image",
       "add_image": "+ Image",
       "add_project": "Add project",
@@ -346,7 +354,9 @@
       "delete_confirm": "Delete project \"{{name}}\"?",
       "save_draft": "Save draft",
       "revert_to_draft": "Revert to draft",
-      "publish": "Publish project"
+      "publish": "Publish project",
+      "move_up": "Move up",
+      "move_down": "Move down"
     },
     "error": {
       "skills_sync_failed": "Failed to sync project skills",
@@ -374,7 +384,10 @@
       "delete_category_confirm": "Delete category “{{name}}”?",
       "delete_skill_confirm": "Delete skill “{{name}}”?",
       "delete_category_with_skills_one": "Category “{{name}}” has 1 skill. Delete the category along with it?",
-      "delete_category_with_skills_other": "Category “{{name}}” has {{count}} skills. Delete the category along with it?"
+      "delete_category_with_skills_other": "Category “{{name}}” has {{count}} skills. Delete the category along with it?",
+      "file_type": "Unsupported file type",
+      "file_too_large": "The file is too large — maximum 50 MB",
+      "file_upload": "Failed to upload the file"
     },
     "upload": {
       "label_remove": "Remove image",

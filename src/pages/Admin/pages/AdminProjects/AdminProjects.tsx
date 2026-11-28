@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "react-i18next";
 
@@ -39,8 +39,13 @@ type ProjectStatus = "draft" | "published";
 
 type LinkItem = { url: string; type: string | null; text: Localized };
 type GalleryCategory = { id: string; name: Localized };
+
+type GalleryItemType = "image" | "video";
+
 type GalleryItem = {
   url: string;
+  type?: GalleryItemType | null;
+  poster_url?: string | null;
   title: Localized;
   category: GalleryCategory | null;
 };
@@ -101,6 +106,9 @@ type LinkForm = {
 type GalleryForm = {
   url: string;
   fileKey: string;
+  type: GalleryItemType;
+  posterUrl: string;
+  posterKey: string;
   titleRu: string;
   titleEn: string;
   categoryId: string;
@@ -109,6 +117,7 @@ type GalleryForm = {
   // Папка, в которую файл реально загружен в Storage: id категории или "other".
   // null = файл ещё не загружен или это старая запись без категории
   uploadedCategoryId: string | null;
+  uploadedPosterCategoryId: string | null;
 };
 
 type FormData = {
@@ -162,19 +171,31 @@ const EMPTY_LINK: LinkForm = {
   textEn: "",
 };
 
+// Фолбэк для старых записей без поля type: видео опознаём по расширению
+const detectGalleryType = (url: string): GalleryItemType =>
+  /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url) ? "video" : "image";
+
 // Уникальное имя файла для Storage: одинаковые названия не перезапишут друг друга
 const galleryFileKey = () =>
   `Gallery-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
+// Уникальное имя постера видео: логика та же, что у основного файла
+const galleryPosterKey = () =>
+  `Poster-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
 const emptyGalleryItem = (): GalleryForm => ({
   url: "",
   fileKey: galleryFileKey(),
+  type: "image",
+  posterUrl: "",
+  posterKey: galleryPosterKey(),
   titleRu: "",
   titleEn: "",
   categoryId: "",
   categoryNameRu: "",
   categoryNameEn: "",
   uploadedCategoryId: null,
+  uploadedPosterCategoryId: null,
 });
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -285,6 +306,9 @@ export const AdminProjects = () => {
   // Активный таб статусов: все / опубликованные / черновики
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
 
+  // Индекс перетаскиваемого элемента галереи; null = перетаскивания нет
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
 
@@ -344,6 +368,11 @@ export const AdminProjects = () => {
     value,
     label: t(`admin.link_type.${value}`),
   }));
+
+  const galleryTypeOptions = [
+    { value: "image", label: t("admin.gallery_type.image", "Изображение") },
+    { value: "video", label: t("admin.gallery_type.video", "Видео") },
+  ];
 
   // Фильтрация по активному табу статусов
   const visibleProjects =
@@ -476,12 +505,17 @@ export const AdminProjects = () => {
       (project.gallery ?? []).map((item) => ({
         url: item.url ?? "",
         fileKey: galleryFileKey(),
+        // для старых записей без type вычисляем по расширению
+        type: item.type ?? detectGalleryType(item.url ?? ""),
+        posterUrl: item.poster_url ?? "",
+        posterKey: galleryPosterKey(),
         titleRu: fromJsonb(item.title, "ru"),
         titleEn: fromJsonb(item.title, "en"),
         categoryId: item.category?.id ?? "",
         categoryNameRu: fromJsonb(item.category?.name ?? null, "ru"),
         categoryNameEn: fromJsonb(item.category?.name ?? null, "en"),
         uploadedCategoryId: item.category?.id ?? null,
+        uploadedPosterCategoryId: item.category?.id ?? null,
       })),
     );
     setSelectedSkillIds(await loadProjectSkills(project.id));
@@ -558,7 +592,8 @@ export const AdminProjects = () => {
     // Собираем перемещения файлов.
     // Смена слага: логотип и сниппет меняют корневую папку; у галереи
     // файл идёт из своей исходной подпапки в новую папку проекта.
-    // Смена категории галереи: файл уезжает в новую подпапку
+    // Смена категории галереи: файл уезжает в новую подпапку.
+    // Постер видео переезжает вместе с файлом
     const moves: StorageMove[] = [];
 
     if (slugChanged) {
@@ -579,20 +614,38 @@ export const AdminProjects = () => {
     }
 
     gallery.forEach((item) => {
-      if (!item.url.trim()) return;
       const newCategoryId = item.categoryId.trim() || GALLERY_FALLBACK_CATEGORY;
-      const categoryChanged =
-        item.uploadedCategoryId !== null &&
-        item.uploadedCategoryId !== newCategoryId;
-      if (!slugChanged && !categoryChanged) return;
 
-      const fromCategoryId =
-        item.uploadedCategoryId || GALLERY_FALLBACK_CATEGORY;
-      moves.push({
-        url: item.url,
-        fromFolder: `${slugChanged ? (originalSlug as string) : slug}/Screenshots/${fromCategoryId}`,
-        toFolder: `${slug}/Screenshots/${newCategoryId}`,
-      });
+      if (item.url.trim()) {
+        const categoryChanged =
+          item.uploadedCategoryId !== null &&
+          item.uploadedCategoryId !== newCategoryId;
+        if (slugChanged || categoryChanged) {
+          const fromCategoryId =
+            item.uploadedCategoryId || GALLERY_FALLBACK_CATEGORY;
+          moves.push({
+            url: item.url,
+            fromFolder: `${slugChanged ? (originalSlug as string) : slug}/Screenshots/${fromCategoryId}`,
+            toFolder: `${slug}/Screenshots/${newCategoryId}`,
+          });
+        }
+      }
+
+      // Постер видео переезжает вместе с файлом
+      if (item.type === "video" && item.posterUrl.trim()) {
+        const posterChanged =
+          item.uploadedPosterCategoryId !== null &&
+          item.uploadedPosterCategoryId !== newCategoryId;
+        if (slugChanged || posterChanged) {
+          const fromCategoryId =
+            item.uploadedPosterCategoryId || GALLERY_FALLBACK_CATEGORY;
+          moves.push({
+            url: item.posterUrl,
+            fromFolder: `${slugChanged ? (originalSlug as string) : slug}/Screenshots/${fromCategoryId}`,
+            toFolder: `${slug}/Screenshots/${newCategoryId}`,
+          });
+        }
+      }
     });
 
     // Перемещаем файлы до записи в базу: если move не удался, база не тронута
@@ -642,6 +695,11 @@ export const AdminProjects = () => {
         .filter((item) => item.url.trim())
         .map((item) => ({
           url: mapUrl(item.url),
+          type: item.type,
+          poster_url:
+            item.type === "video" && mapUrl(item.posterUrl) ?
+              mapUrl(item.posterUrl)
+            : null,
           title: toJsonb(item.titleRu, item.titleEn),
           category:
             item.categoryId.trim() ?
@@ -850,6 +908,18 @@ export const AdminProjects = () => {
     setGallery((prev) =>
       prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     );
+  };
+
+  // Перестановка элемента галереи: порядок массива = порядок в jsonb,
+  // бэкенд ничего знать не должен
+  const moveGalleryItem = (from: number, to: number) => {
+    setGallery((prev) => {
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   return (
@@ -1162,116 +1232,207 @@ export const AdminProjects = () => {
             <div className={styles.editorBlock}>
               <Title size="sm">{t("admin.section.gallery", "Галерея")}</Title>
               {gallery.map((item, index) => (
-                <div key={index} className={styles.galleryItem}>
-                  <FormItem
-                    id={`gallery-image-${index}`}
-                    top={t("admin.field.gallery_image", {
-                      defaultValue: "Изображение {{number}}",
-                      number: index + 1,
-                    })}
+                <div
+                  key={item.fileKey} // fileKey стабилен, index меняется при перестановке
+                  className={`${styles.galleryItem} ${dragIndex === index ? styles.galleryItemDragging : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragIndex === null || dragIndex === index) return;
+                    moveGalleryItem(dragIndex, index);
+                    setDragIndex(index); // элемент «прилипает» к курсору и едет по массиву
+                  }}
+                  onDragEnd={() => setDragIndex(null)}
+                  onDrop={(e) => e.preventDefault()}
+                >
+                  {/* Шапка = ручка перетаскивания: за поля тянуть нельзя,
+                      там выделяется текст */}
+                  <div
+                    className={styles.galleryItemHeader}
+                    draggable
+                    onDragStart={() => setDragIndex(index)}
                   >
-                    <ImageUploadField
-                      value={item.url}
-                      folder={form.slug}
-                      fileName={item.fileKey}
-                      subfolder={`Screenshots/${item.categoryId.trim() || GALLERY_FALLBACK_CATEGORY}`}
-                      onChange={(url) =>
-                        updateGalleryItem(index, {
-                          url,
-                          // запоминаем папку, куда файл лег фактически:
-                          // без категории это "other", а не null
-                          uploadedCategoryId:
-                            item.categoryId.trim() || GALLERY_FALLBACK_CATEGORY,
+                    <span className={styles.galleryItemTitle}>
+                      {item.type === "video" ?
+                        t("admin.field.gallery_video", {
+                          defaultValue: "Видео {{number}}",
+                          number: index + 1,
+                        })
+                      : t("admin.field.gallery_image", {
+                          defaultValue: "Изображение {{number}}",
+                          number: index + 1,
                         })
                       }
-                    />
-                  </FormItem>
-
-                  <div className={styles.row}>
-                    <Input
-                      type="text"
-                      autoComplete="off"
-                      placeholder={t(
-                        "admin.field.gallery_title_ru",
-                        "Подпись (RU)",
-                      )}
-                      value={item.titleRu}
-                      onChange={(e) =>
-                        updateGalleryItem(index, { titleRu: e.target.value })
-                      }
-                    />
-                    <Input
-                      type="text"
-                      autoComplete="off"
-                      placeholder={t(
-                        "admin.field.gallery_title_en",
-                        "Подпись (EN)",
-                      )}
-                      value={item.titleEn}
-                      onChange={(e) =>
-                        updateGalleryItem(index, { titleEn: e.target.value })
-                      }
-                    />
+                    </span>
+                    <div className={styles.galleryControls}>
+                      <Button
+                        type="button"
+                        mode="secondary"
+                        disabled={index === 0}
+                        onClick={() => moveGalleryItem(index, index - 1)}
+                        title={t("admin.action.move_up", "Выше")}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        type="button"
+                        mode="secondary"
+                        disabled={index === gallery.length - 1}
+                        onClick={() => moveGalleryItem(index, index + 1)}
+                        title={t("admin.action.move_down", "Ниже")}
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        type="button"
+                        mode="secondary"
+                        onClick={() =>
+                          setGallery((prev) =>
+                            prev.filter((_, i) => i !== index),
+                          )
+                        }
+                        title={t("admin.action.remove", "Убрать")}
+                      >
+                        ✕
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className={styles.row}>
-                    <Input
-                      type="text"
-                      autoComplete="off"
-                      placeholder={t(
-                        "admin.field.gallery_category_id",
-                        "Категория (id, например ios)",
-                      )}
-                      value={item.categoryId}
-                      onChange={(e) =>
-                        updateGalleryItem(index, { categoryId: e.target.value })
-                      }
-                    />
-                    <Input
-                      type="text"
-                      autoComplete="off"
-                      placeholder={t(
-                        "admin.field.gallery_category_ru",
-                        "Категория (RU)",
-                      )}
-                      value={item.categoryNameRu}
-                      onChange={(e) =>
-                        updateGalleryItem(index, {
-                          categoryNameRu: e.target.value,
-                        })
-                      }
-                    />
-                    <Input
-                      type="text"
-                      autoComplete="off"
-                      placeholder={t(
-                        "admin.field.gallery_category_en",
-                        "Категория (EN)",
-                      )}
-                      value={item.categoryNameEn}
-                      onChange={(e) =>
-                        updateGalleryItem(index, {
-                          categoryNameEn: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
+                  <div className={styles.galleryItemBody}>
+                    <FormItem id={`gallery-media-${index}`}>
+                      <ImageUploadField
+                        value={item.url}
+                        folder={form.slug}
+                        fileName={item.fileKey}
+                        subfolder={`Screenshots/${item.categoryId.trim() || GALLERY_FALLBACK_CATEGORY}`}
+                        accept={
+                          item.type === "video" ?
+                            "video/mp4,video/webm,video/quicktime"
+                          : undefined
+                        }
+                        onChange={(url) =>
+                          updateGalleryItem(index, {
+                            url,
+                            // запоминаем папку, куда файл лег фактически:
+                            // без категории это "other", а не null
+                            uploadedCategoryId:
+                              item.categoryId.trim() ||
+                              GALLERY_FALLBACK_CATEGORY,
+                          })
+                        }
+                      />
+                    </FormItem>
 
-                  <Button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() =>
-                      setGallery((prev) => prev.filter((_, i) => i !== index))
-                    }
-                    mode="secondary"
-                  >
-                    {t("admin.action.remove_image", "✕ Убрать изображение")}
-                  </Button>
+                    {item.type === "video" && (
+                      <FormItem
+                        id={`gallery-poster-${index}`}
+                        top={t(
+                          "admin.field.gallery_poster",
+                          "Постер (кадр-обложка)",
+                        )}
+                      >
+                        <ImageUploadField
+                          value={item.posterUrl}
+                          folder={form.slug}
+                          fileName={item.posterKey}
+                          subfolder={`Screenshots/${item.categoryId.trim() || GALLERY_FALLBACK_CATEGORY}`}
+                          onChange={(url) =>
+                            updateGalleryItem(index, {
+                              posterUrl: url,
+                              uploadedPosterCategoryId:
+                                item.categoryId.trim() ||
+                                GALLERY_FALLBACK_CATEGORY,
+                            })
+                          }
+                        />
+                      </FormItem>
+                    )}
+
+                    <div className={styles.row}>
+                      <Select
+                        options={galleryTypeOptions}
+                        value={item.type}
+                        onChange={(type) =>
+                          updateGalleryItem(index, {
+                            type: type as GalleryItemType,
+                          })
+                        }
+                        label={t("admin.field.gallery_type", "Тип")}
+                      />
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={t(
+                          "admin.field.gallery_title_ru",
+                          "Подпись (RU)",
+                        )}
+                        value={item.titleRu}
+                        onChange={(e) =>
+                          updateGalleryItem(index, { titleRu: e.target.value })
+                        }
+                      />
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={t(
+                          "admin.field.gallery_title_en",
+                          "Подпись (EN)",
+                        )}
+                        value={item.titleEn}
+                        onChange={(e) =>
+                          updateGalleryItem(index, { titleEn: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className={styles.row}>
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={t(
+                          "admin.field.gallery_category_id",
+                          "Категория (id, например ios)",
+                        )}
+                        value={item.categoryId}
+                        onChange={(e) =>
+                          updateGalleryItem(index, {
+                            categoryId: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={t(
+                          "admin.field.gallery_category_ru",
+                          "Категория (RU)",
+                        )}
+                        value={item.categoryNameRu}
+                        onChange={(e) =>
+                          updateGalleryItem(index, {
+                            categoryNameRu: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={t(
+                          "admin.field.gallery_category_en",
+                          "Категория (EN)",
+                        )}
+                        value={item.categoryNameEn}
+                        onChange={(e) =>
+                          updateGalleryItem(index, {
+                            categoryNameEn: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
               <Button
                 type="button"
-                className={styles.secondaryButton}
                 onClick={() =>
                   setGallery((prev) => [...prev, emptyGalleryItem()])
                 }

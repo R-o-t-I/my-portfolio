@@ -1,8 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
 import styles from "./Gallery.module.scss";
 
+export type GalleryItemType = "image" | "video";
+
 export interface GalleryImage {
   url: string;
+  type?: GalleryItemType;
+  posterUrl?: string;
   categoryId: string;
   title: string;
 }
@@ -11,6 +15,11 @@ interface GalleryProps {
   images: GalleryImage[];
   activeCategory: string;
 }
+
+// Страховка: если поле type не заполнено в базе,
+// вычисляем по расширению — mp4/webm/mov/m4v считаем видео
+const detectType = (url: string): GalleryItemType =>
+  /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url) ? "video" : "image";
 
 export const Gallery = ({ images, activeCategory }: GalleryProps) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -21,6 +30,12 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
   const [isInterfaceVisible, setIsInterfaceVisible] = useState(true);
 
   const touchStartX = useRef<number | null>(null);
+
+  // Список с гарантированным типом — нужен и сетке, и лайтбоксу
+  const items = images.map((img) => ({
+    ...img,
+    type: img.type ?? detectType(img.url),
+  }));
 
   const updateScrollState = () => {
     const container = scrollContainerRef.current;
@@ -72,7 +87,7 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
         window.removeEventListener("keydown", handleKeyDown);
       };
     }
-  }, [fullscreenIndex, images.length]);
+  }, [fullscreenIndex, items.length]);
 
   useEffect(() => {
     if (fullscreenIndex === null) {
@@ -98,11 +113,11 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
 
     if (direction === "next") {
       setFullscreenIndex((prev) =>
-        prev !== null && prev + 1 < images.length ? prev + 1 : 0,
+        prev !== null && prev + 1 < items.length ? prev + 1 : 0,
       );
     } else {
       setFullscreenIndex((prev) =>
-        prev !== null && prev - 1 >= 0 ? prev - 1 : images.length - 1,
+        prev !== null && prev - 1 >= 0 ? prev - 1 : items.length - 1,
       );
     }
   };
@@ -129,7 +144,10 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
     touchStartX.current = null;
   };
 
-  if (images.length === 0) return null;
+  if (items.length === 0) return null;
+
+  const currentItem = items[fullscreenIndex ?? 0];
+  const isVideo = currentItem.type === "video";
 
   return (
     <div key={activeCategory} className={styles.gallery_wrapper}>
@@ -146,18 +164,44 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
         className={styles.gallery_container}
         onScroll={updateScrollState}
       >
-        {images.map((img, index) => (
+        {items.map((item, index) => (
           <div
             key={index}
             className={styles.gallery_item}
             onClick={() => setFullscreenIndex(index)}
           >
-            <img
-              src={img.url}
-              alt={img.title}
-              loading="lazy"
-              onLoad={updateScrollState}
-            />
+            {item.type === "video" ?
+              item.posterUrl ?
+                // Есть постер — обложка из него
+                <div className={styles.video_thumb}>
+                  <img
+                    src={item.posterUrl}
+                    alt={item.title}
+                    loading="lazy"
+                    onLoad={updateScrollState}
+                  />
+                  <span className={styles.play_badge} aria-hidden="true" />
+                </div>
+                // Постера нет — показываем первый кадр самого видео:
+                // preload="metadata" подтягивает кадр без загрузки всего файла
+              : <div className={styles.video_thumb}>
+                  <video
+                    src={item.url}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    onLoadedData={updateScrollState}
+                  />
+                  <span className={styles.play_badge} aria-hidden="true" />
+                </div>
+
+            : <img
+                src={item.url}
+                alt={item.title}
+                loading="lazy"
+                onLoad={updateScrollState}
+              />
+            }
           </div>
         ))}
       </div>
@@ -173,7 +217,7 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
       {fullscreenIndex !== null && (
         <div
           className={`${styles.fullscreen_overlay} ${!isInterfaceVisible ? styles.ui_hidden : ""}`}
-          onClick={() => setFullscreenIndex(null)} // Клик по фону (включая бока) теперь закрывает оверлей
+          onClick={() => setFullscreenIndex(null)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           style={
@@ -187,7 +231,7 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
             className={`${styles.fullscreen_counter} ${!isInterfaceVisible ? styles.ui_hidden : ""}`}
             onClick={(e) => e.stopPropagation()}
           >
-            {fullscreenIndex + 1} / {images.length}
+            {fullscreenIndex + 1} / {items.length}
           </div>
 
           <button
@@ -204,48 +248,64 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
           </button>
 
           <button
-            className={`${styles.lightbox_arrow} ${styles.lightbox_left} ${images.length <= 1 ? styles.hides_controls : ""}`}
+            className={`${styles.lightbox_arrow} ${styles.lightbox_left} ${items.length <= 1 ? styles.hides_controls : ""}`}
             onClick={(e) => {
               e.stopPropagation();
               handleFullscreenNavigate("prev");
             }}
             type="button"
-            aria-label="Предыдущее фото"
+            aria-label="Предыдущий кадр"
           >
             <span />
           </button>
 
           <div
             className={`${styles.fullscreen_content} ${!isInterfaceVisible ? styles.fullscreen_mode : ""}`}
-            // onClick={(e) => e.stopPropagation()} // ИСПРАВЛЕНО: Клик по пустой зоне внутри контента больше не закрывает и не скрывает UI
           >
-            <img
-              src={images[fullscreenIndex].url}
-              alt={images[fullscreenIndex].title}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsInterfaceVisible((prev) => !prev); // ИСПРАВЛЕНО: Только клик по САМОЙ картинке переключает интерфейс
-              }}
-            />
+            {isVideo ?
+              // key заставляет React перемонтировать плеер при каждом
+              // переходе: предыдущее видео гарантированно останавливается
+              <video
+                key={currentItem.url}
+                src={currentItem.url}
+                poster={currentItem.posterUrl || undefined}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsInterfaceVisible((prev) => !prev);
+                }}
+              />
+            : <img
+                src={currentItem.url}
+                alt={currentItem.title}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsInterfaceVisible((prev) => !prev);
+                }}
+              />
+            }
 
-            {images[fullscreenIndex].title && (
+            {currentItem.title && (
               <div
                 className={styles.fullscreen_caption}
-                onClick={(e) => e.stopPropagation()} // ИСПРАВЛЕНО: Клик по тексту подписи полностью изолирован
+                onClick={(e) => e.stopPropagation()}
               >
-                {images[fullscreenIndex].title}
+                {currentItem.title}
               </div>
             )}
           </div>
 
           <button
-            className={`${styles.lightbox_arrow} ${styles.lightbox_right} ${images.length <= 1 ? styles.hides_controls : ""}`}
+            className={`${styles.lightbox_arrow} ${styles.lightbox_right} ${items.length <= 1 ? styles.hides_controls : ""}`}
             onClick={(e) => {
               e.stopPropagation();
               handleFullscreenNavigate("next");
             }}
             type="button"
-            aria-label="Следующее фото"
+            aria-label="Следующий кадр"
           >
             <span />
           </button>

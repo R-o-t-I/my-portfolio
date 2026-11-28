@@ -42,7 +42,49 @@
       .galleryItem {
         display: flex;
         flex-direction: column;
-        gap: 24px;
+        gap: 16px;
+        padding: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        @include glass-effect;
+
+        // Класс на том же элементе, что и .galleryItem —
+        // поэтому именно &, без вложенности
+        &.galleryItemDragging {
+          opacity: 0.4;
+          outline: 2px dashed rgba(255, 255, 255, 0.4);
+          outline-offset: 4px;
+        }
+
+        .galleryItemHeader {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          cursor: grab;
+
+          &:active {
+            cursor: grabbing;
+          }
+        }
+
+        .galleryItemTitle {
+          font-weight: 600;
+          opacity: 0.9;
+          user-select: none;
+        }
+
+        .galleryControls {
+          display: flex;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+
+        .galleryItemBody {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
 
         .row {
           display: flex;
@@ -50,25 +92,25 @@
           align-items: center;
         }
       }
-    }
 
-    .skillGroup {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-
-      .skillGroupTitle {
-      }
-
-      .skillList {
+      .skillGroup {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
         gap: 12px;
 
-        .skillLabel {
+        .skillGroupTitle {
+        }
+
+        .skillList {
           display: flex;
-          align-items: center;
-          gap: 6px;
+          flex-wrap: wrap;
+          gap: 12px;
+
+          .skillLabel {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+          }
         }
       }
     }

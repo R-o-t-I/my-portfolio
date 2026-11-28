@@ -88,8 +88,12 @@ export interface GalleryCategoryFromDb {
   name: LocalizedField;
 }
 
+export type GalleryItemType = "image" | "video";
+
 export interface GalleryItem {
   url: string;
+  type: GalleryItemType;
+  poster_url?: string;
   category: GalleryCategoryFromDb;
   title: LocalizedField;
 }
@@ -257,8 +261,13 @@ export const Project = () => {
       .filter((link): link is NonNullable<typeof link> => link !== null);
 
     const rawGallery = project.gallery ?? [];
+    const detectType = (url: string): GalleryItemType =>
+      /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url) ? "video" : "image";
+
     const gallery = rawGallery.map((item) => ({
       url: item.url ?? "",
+      type: item.type ?? detectType(item.url ?? ""),
+      posterUrl: item.poster_url ?? "",
       categoryId: item.category?.id ?? "other",
       title: item.title?.[currentLang] ?? item.title?.ru ?? "",
     }));

@@ -10,16 +10,28 @@
   display: inline-block;
   width: fit-content;
 
-  img {
-    max-width: 120px;
-    max-height: 80px;
-    object-fit: contain;
+  img,
+  video {
+    max-width: 480px;
+    max-height: 200px;
     border-radius: 8px;
+    display: block;
+  }
+
+  img {
+    object-fit: contain;
+  }
+
+  video {
+    object-fit: contain;
+    background: #000;
   }
 }
 
 .remove {
   position: absolute;
+  @include glass-effect($padding: 0);
+  color: var(--color-text-primary);
   top: -8px;
   right: -8px;
   width: 24px;

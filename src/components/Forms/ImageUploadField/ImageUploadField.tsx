@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  FILE_ACCEPT_ATTR,
   getErrorMessage,
   getFileError,
   getSlugError,
@@ -17,10 +16,12 @@ import styles from "./ImageUploadField.module.scss";
 import { Button } from "@/components";
 
 interface ImageUploadFieldProps {
-  value: string; // текущий URL (пустая строка = нет картинки)
+  value: string; // текущий URL (пустая строка = нет файла)
   folder: string; // slug проекта
   fileName: string; // имя файла без расширения
   subfolder?: string; // необязательная подпапка, например "Screenshots/ios"
+  // Допустимые типы файлов для input; по умолчанию — только изображения
+  accept?: string;
   onChange: (url: string) => void;
 }
 
@@ -29,6 +30,7 @@ export const ImageUploadField = ({
   folder,
   fileName,
   subfolder,
+  accept,
   onChange,
 }: ImageUploadFieldProps) => {
   const { t } = useTranslation();
@@ -36,6 +38,10 @@ export const ImageUploadField = ({
   const isMounted = useRef(true);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Видео разрешено только там, где поле явно настроено на него:
+  // считаем видео-режимом только явный список accept с video
+  const acceptsVideo = Boolean(accept?.includes("video"));
 
   useEffect(() => {
     isMounted.current = true;
@@ -57,7 +63,32 @@ export const ImageUploadField = ({
     }
 
     const slugProblem = getSlugError(folder, t);
-    const fileProblem = getFileError(file, t);
+    let fileProblem: string | null = null;
+
+    if (file.type.startsWith("video/")) {
+      if (!acceptsVideo) {
+        // видео пришло туда, где его не ждали — валидируем как обычно,
+        // getFileError вернёт понятную ошибку
+        fileProblem = getFileError(file, t);
+      } else {
+        // Для видео проверяем тип и размер локально: getFileError
+        // заточен под картинки и видео отбросит
+        const isAllowedVideo =
+          accept
+            ?.split(",")
+            .some((type) => type.trim() && file.type === type.trim()) ?? false;
+        if (!isAllowedVideo) {
+          fileProblem = t("admin.error.file_type", "Недопустимый тип файла");
+        } else if (file.size > 50 * 1024 * 1024) {
+          fileProblem = t(
+            "admin.error.file_too_large",
+            "Файл слишком большой — максимум 50 МБ",
+          );
+        }
+      }
+    } else {
+      fileProblem = getFileError(file, t);
+    }
 
     if (slugProblem || fileProblem) {
       setError(slugProblem ?? fileProblem);
@@ -92,11 +123,16 @@ export const ImageUploadField = ({
     }
   };
 
+  // Превью: для видео нужен <video>, <img> его не покажет
+  const isVideoValue = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(value);
+
   return (
     <div className={styles.field}>
       {value && (
         <div className={styles.preview}>
-          <img src={value} alt="" />
+          {isVideoValue ?
+            <video src={value} muted controls preload="metadata" />
+          : <img src={value} alt="" />}
           <button
             type="button"
             className={styles.remove}
@@ -111,7 +147,7 @@ export const ImageUploadField = ({
       <input
         ref={inputRef}
         type="file"
-        accept={FILE_ACCEPT_ATTR}
+        accept={accept ?? "image/*"}
         style={{ display: "none" }}
         onChange={(e) => {
           handleFile(e.target.files?.[0]);
