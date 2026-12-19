@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 
 import { Trans, useTranslation } from "react-i18next";
 
@@ -30,6 +30,7 @@ interface AboutSectionProps {
 
 export const AboutSection = ({ id }: AboutSectionProps) => {
   const { t } = useTranslation();
+
   const startDate = new Date("2019-10-01"); // Замените на нужную дату начала
   const today = new Date();
   let yearsExperience = today.getFullYear() - startDate.getFullYear();
@@ -42,6 +43,35 @@ export const AboutSection = ({ id }: AboutSectionProps) => {
   ) {
     yearsExperience -= 1;
   }
+
+  const photoRef = useRef<HTMLDivElement>(null);
+
+  // Тот же механизм, что в ServiceCard: позиция курсора → CSS-переменные
+  const handlePhotoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!photoRef.current) return;
+
+    const rect = photoRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    // Наклон мягче, чем у карточек услуг: фото крупное, 10° смотрятся резко.
+    // Хотите карточное поведение — верните множители *-10 и * 10
+    const rotateX = ((y - centerY) / centerY) * -6;
+    const rotateY = ((x - centerX) / centerX) * 6;
+
+    photoRef.current.style.setProperty("--mouse-x", `${x}px`);
+    photoRef.current.style.setProperty("--mouse-y", `${y}px`);
+    photoRef.current.style.setProperty("--rotate-x", `${rotateX}deg`);
+    photoRef.current.style.setProperty("--rotate-y", `${rotateY}deg`);
+  };
+
+  const handlePhotoMouseLeave = () => {
+    if (!photoRef.current) return;
+    photoRef.current.style.setProperty("--rotate-x", "0deg");
+    photoRef.current.style.setProperty("--rotate-y", "0deg");
+  };
 
   const info = [
     {
@@ -163,7 +193,13 @@ export const AboutSection = ({ id }: AboutSectionProps) => {
           ))}
         </div>
       </div>
-      <div className={styles.photo_wrapper}>
+      <div
+        ref={photoRef}
+        className={styles.photo_wrapper}
+        onMouseMove={handlePhotoMouseMove}
+        onMouseLeave={handlePhotoMouseLeave}
+      >
+        <div className={styles.photo_glow} aria-hidden="true" />
         <img
           className={styles.image}
           src={myPhoto}

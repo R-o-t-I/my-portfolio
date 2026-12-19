@@ -78,11 +78,13 @@
     "projects": {
       "title": "Projects",
       "subtitle": "Latest works",
-      "after": "All projects"
+      "after": "All projects",
+      "loading": "Projects are loading..."
     },
     "skills": {
       "title": "Skills",
-      "subtitle": "My skills"
+      "subtitle": "My skills",
+      "loading": "Skills are loading..."
     },
     "reviews": {
       "title": "Reviews",
@@ -103,7 +105,16 @@
 
   "page": {
     "projects": {
-      "title": "All projects"
+      "title": "All projects",
+      "loading": "Projects are loading...",
+      "tab_all": "All projects",
+      "empty": "No projects found",
+      "sort": {
+        "date_desc": "Newest first",
+        "date_asc": "Oldest first",
+        "name_asc": "A to Z",
+        "name_desc": "Z to A"
+      }
     }
   },
 

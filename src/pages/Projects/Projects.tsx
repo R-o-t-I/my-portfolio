@@ -42,6 +42,15 @@ interface ProjectItem {
 
 type SortOption = "date_desc" | "date_asc" | "name_asc" | "name_desc";
 
+// Статичный список вариантов сортировки — порядок ключей
+// задаёт порядок пунктов в меню
+const SORT_OPTIONS: SortOption[] = [
+  "date_desc",
+  "date_asc",
+  "name_asc",
+  "name_desc",
+];
+
 export const Projects = () => {
   const { t, i18n } = useTranslation();
 
@@ -174,18 +183,10 @@ export const Projects = () => {
     return categories.filter((cat) => idsWithPublished.has(cat.id));
   }, [projects, categories]);
 
-  // Порядок ключей = порядок пунктов в меню
-  const sortLabels: Record<SortOption, string> = {
-    date_desc: currentLang === "ru" ? "Сначала новые" : "Newest first",
-    date_asc: currentLang === "ru" ? "Сначала старые" : "Oldest first",
-    name_asc: currentLang === "ru" ? "От А до Я" : "A to Z",
-    name_desc: currentLang === "ru" ? "От Я до А" : "Z to A",
-  };
-
   return (
     <Section className={styles.wrapper}>
       <div>
-        <Title>{t("page.projects.title")}</Title>
+        <Title>{t("page.projects.title", "Все проекты")}</Title>
       </div>
 
       {!isLoading ?
@@ -200,7 +201,7 @@ export const Projects = () => {
               withScrollToSelectedTab
             >
               <TabsItem id="all">
-                {currentLang === "ru" ? "Все проекты" : "All projects"}
+                {t("page.projects.tab_all", "Все проекты")}
               </TabsItem>
 
               {visibleCategories.map((cat) => {
@@ -224,7 +225,7 @@ export const Projects = () => {
               onOpenChange={setIsSortOpen}
               dropdownContent={(closeMenu) => (
                 <div className={styles.sort_menu}>
-                  {(Object.keys(sortLabels) as SortOption[]).map((option) => (
+                  {SORT_OPTIONS.map((option) => (
                     <button
                       key={option}
                       className={`${styles.sort_option} ${sortOption === option ? styles.sort_option_active : ""}`}
@@ -236,7 +237,9 @@ export const Projects = () => {
                       aria-selected={sortOption === option}
                       type="button"
                     >
-                      <Text className={styles.text}>{sortLabels[option]}</Text>
+                      <Text className={styles.text}>
+                        {t(`page.projects.sort.${option}`)}
+                      </Text>
                     </button>
                   ))}
                 </div>
@@ -249,7 +252,9 @@ export const Projects = () => {
                 aria-expanded={isSortOpen}
               >
                 <div className={styles.title}>
-                  <span className={styles.text}>{sortLabels[sortOption]}</span>
+                  <span className={styles.text}>
+                    {t(`page.projects.sort.${sortOption}`)}
+                  </span>
                   <span className={styles.icon}>
                     <span className={styles.sort_arrow} aria-hidden="true" />
                   </span>
@@ -263,15 +268,9 @@ export const Projects = () => {
       {/* Сетка проектов */}
       <div className={styles.projects_grid}>
         {isLoading ?
-          <Text>
-            {currentLang === "ru" ?
-              "Загружаем проект..."
-            : "Loading projects..."}
-          </Text>
+          <Text>{t("page.projects.loading", "Проекты загружаются...")}</Text>
         : filteredProjects.length === 0 ?
-          <Text>
-            {currentLang === "ru" ? "Проекты не найдены" : "No projects found"}
-          </Text>
+          <Text>{t("page.projects.empty", "Проекты не найдены")}</Text>
         : filteredProjects.map((item) => {
             // Безопасное извлечение локализованных данных с фолбэком
             const title = item.title?.[currentLang] ?? item.title?.ru ?? "";

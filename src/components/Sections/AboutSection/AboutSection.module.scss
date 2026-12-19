@@ -137,8 +137,67 @@
     padding: 8px;
     overflow: hidden;
     border-radius: 32px;
-    transition: padding 0.3s;
+    // Трансформация добавлена к общему transition
+    transition:
+      padding 0.3s,
+      transform 0.2s ease-out,
+      box-shadow 0.3s ease;
     max-height: 600px;
+
+    // 3D-настройка, как в ServiceCard
+    transform-style: preserve-3d;
+    perspective: 1000px;
+    transform: rotateX(var(--rotate-x, 0deg)) rotateY(var(--rotate-y, 0deg));
+    will-change: transform;
+
+    // Светящаяся рамка по курсору (через маску — как у карточки услуг)
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      padding: 1.5px; // Толщина рамки
+      border-radius: 32px;
+      background: radial-gradient(
+        350px circle at var(--mouse-x) var(--mouse-y),
+        rgba(120, 140, 255, 0.5),
+        transparent 80%
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    // Внутренний блик
+    .photo_glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 32px;
+      background: radial-gradient(
+        500px circle at var(--mouse-x) var(--mouse-y),
+        rgba(120, 140, 255, 0.08),
+        transparent 40%
+      );
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      z-index: 1;
+    }
+
+    &:hover {
+      &::before,
+      .photo_glow {
+        opacity: 1;
+      }
+    }
 
     @include respond-to("mobile-m", "mobile-s") {
       max-height: 400px;
@@ -171,6 +230,8 @@
       align-items: flex-end;
       flex-direction: column;
       gap: 12px;
+      // Поверх блика и рамки
+      z-index: 3;
 
       @include respond-to("mobile-m", "mobile-s") {
         display: none;

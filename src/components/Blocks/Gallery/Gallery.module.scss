@@ -17,8 +17,11 @@
   -webkit-overflow-scrolling: touch;
   padding: 12px 0px;
   overscroll-behavior-x: contain;
-  justify-content: safe center;
+  scroll-padding-inline: $padding-section-x;
 
+  // Центрирование обеспечивают ::before/::after с flex-grow: 1 —
+  // при переполнении они схлопываются в ноль, и первый слайд
+  // становится доступен без обрезки
   &::before,
   &::after {
     content: "";
@@ -32,8 +35,11 @@
   gap: 12px;
   flex-shrink: 0;
   width: max-content;
+  // Карточка не шире экрана с учётом боковых отступов —
+  // иначе широкие картинки на мобильных уходят за правый край
+  max-width: calc(100vw - var(--padding-x, 24px) * 2);
   scroll-snap-align: center;
-  scroll-snap-stop: center;
+  scroll-snap-stop: always;
   position: relative;
   overflow: hidden;
   height: 400px;
@@ -46,22 +52,26 @@
   }
 
   &:first-child {
-    padding-left: $padding-section-x;
+    margin-left: $padding-section-x;
   }
 
   &:last-child {
-    padding-right: $padding-section-x;
+    margin-right: $padding-section-x;
   }
 
   img {
     height: 100%;
     width: auto;
+    max-width: 100%; // картинка не выпирает за границы карточки
+    object-fit: contain; // пропорции сохраняются; замените на cover,
+    // если нужен вариант с обрезкой краёв
     display: block;
   }
 
   .video_thumb {
     position: relative;
     width: max-content;
+    max-width: 100%;
     // Подстраховка: пока постер не загрузился (или не задан),
     // карточка не должна схлопываться в ноль ширины
     min-width: 320px;
@@ -144,6 +154,45 @@
 }
 .arrow_right {
   right: calc(50vw - 50% + 24px);
+}
+
+/* МОБИЛЬНАЯ АДАПТАЦИЯ ГАЛЕРЕИ */
+@media (max-width: 767px) {
+  .gallery_item {
+    // Высота следует за контентом, а не жёсткие 400px —
+    // вписанные картинки не оставляют пустоту сверху и снизу
+    height: auto;
+
+    img {
+      height: auto;
+      width: 100%;
+      // и по вертикали не даём картинке распухнуть
+      max-height: min(70dvh, 480px);
+      object-fit: contain;
+    }
+
+    .video_thumb {
+      width: 100%;
+      // 320px на узком экране сами вылезали бы за границы
+      min-width: 0;
+      height: auto;
+
+      img,
+      video {
+        width: 100%;
+        height: auto;
+        max-height: min(70dvh, 480px);
+      }
+    }
+  }
+
+  // Стрелки ближе к краям, чтобы не съедали полезную ширину
+  .arrow_left {
+    left: 12px;
+  }
+  .arrow_right {
+    right: 12px;
+  }
 }
 
 /* СТИЛИ ИНТЕРФЕЙСА ЛАЙТБОКСА */

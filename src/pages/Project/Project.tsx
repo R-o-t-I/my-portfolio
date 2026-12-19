@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { supabase, sanitizeIcon } from "@/utils";
@@ -134,6 +134,34 @@ export const Project = () => {
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
   const currentLang = i18n.language.startsWith("ru") ? "ru" : "en";
+
+  const logoRef = useRef<HTMLDivElement>(null);
+
+  // Тот же механизм, что в ServiceCard и на фото в AboutSection:
+  // позиция курсора → CSS-переменные. Наклон карточный, 10°
+  const handleLogoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!logoRef.current) return;
+
+    const rect = logoRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    const rotateX = ((y - centerY) / centerY) * -10;
+    const rotateY = ((x - centerX) / centerX) * 10;
+
+    logoRef.current.style.setProperty("--mouse-x", `${x}px`);
+    logoRef.current.style.setProperty("--mouse-y", `${y}px`);
+    logoRef.current.style.setProperty("--rotate-x", `${rotateX}deg`);
+    logoRef.current.style.setProperty("--rotate-y", `${rotateY}deg`);
+  };
+
+  const handleLogoMouseLeave = () => {
+    if (!logoRef.current) return;
+    logoRef.current.style.setProperty("--rotate-x", "0deg");
+    logoRef.current.style.setProperty("--rotate-y", "0deg");
+  };
 
   const handleBack = () => {
     // idx — позиция текущей записи в стеке истории (её ставит React Router).
@@ -449,7 +477,13 @@ export const Project = () => {
                 )}
               </div>
               {projectDetails.logo && (
-                <div className={styles.logo_wrapper}>
+                <div
+                  ref={logoRef}
+                  className={styles.logo_wrapper}
+                  onMouseMove={handleLogoMouseMove}
+                  onMouseLeave={handleLogoMouseLeave}
+                >
+                  <div className={styles.logo_glow} aria-hidden="true" />
                   <img
                     src={projectDetails.logo}
                     alt={projectDetails.title}

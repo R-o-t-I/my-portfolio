@@ -97,13 +97,37 @@ export const Gallery = ({ images, activeCategory }: GalleryProps) => {
 
   const handleScroll = (direction: "left" | "right") => {
     const container = scrollContainerRef.current;
-    if (container) {
-      const scrollAmount = container.clientWidth * 0.6;
-      container.scrollBy({
-        left: direction === "left" ? -scrollAmount : scrollAmount,
-        behavior: "smooth",
-      });
-    }
+    if (!container) return;
+
+    const children = Array.from(container.children) as HTMLElement[];
+    const containerCenter =
+      container.getBoundingClientRect().left + container.clientWidth / 2;
+
+    // Следующий — первый слайд, чей центр правее текущего центра вьюпорта
+    // Предыдущий — последний слайд, чей центр левее
+    const target =
+      direction === "right" ?
+        children.find((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.left + rect.width / 2 > containerCenter + 2;
+        })
+      : [...children].reverse().find((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.left + rect.width / 2 < containerCenter - 2;
+        });
+
+    if (!target) return;
+
+    // Центрируем найденный слайд внутри контейнера
+    const rect = target.getBoundingClientRect();
+    const delta =
+      rect.left +
+      rect.width / 2 -
+      (container.getBoundingClientRect().left + container.clientWidth / 2);
+    container.scrollTo({
+      left: container.scrollLeft + delta,
+      behavior: "smooth",
+    });
   };
 
   const handleFullscreenNavigate = (direction: "next" | "prev") => {

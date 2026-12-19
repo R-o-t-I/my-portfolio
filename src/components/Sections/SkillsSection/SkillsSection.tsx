@@ -101,7 +101,7 @@ export const SkillsSection = ({ id }: SkillsSectionProps) => {
       className={styles.wrapper}
     >
       {isLoading ?
-        <p className={styles.loading}>{t("common.loading")}</p>
+        <p className={styles.loading}>{t("section.skills.loading")}</p>
       : sortedCategories.map(({ info, items }) => {
           // Безопасное извлечение локализованных полей категории:
           // null в JSONB больше не роняет рендер

@@ -63,8 +63,68 @@
         height: auto;
         flex-shrink: 0;
 
+        // 3D-настройка, как у карточки услуг
+        transform-style: preserve-3d;
+        perspective: 1000px;
+        transform: rotateX(var(--rotate-x, 0deg)) rotateY(var(--rotate-y, 0deg));
+        will-change: transform;
+        transition:
+          transform 0.2s ease-out,
+          box-shadow 0.3s ease;
+
+        // Светящаяся рамка по курсору через маску
+        &::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          padding: 1.5px; // Толщина рамки
+          border-radius: 16px; // Согласуйте с радиусом из glass-effect
+          background: radial-gradient(
+            350px circle at var(--mouse-x) var(--mouse-y),
+            rgba(120, 140, 255, 0.5),
+            transparent 80%
+          );
+          -webkit-mask:
+            linear-gradient(#fff 0 0) content-box,
+            linear-gradient(#fff 0 0);
+          mask:
+            linear-gradient(#fff 0 0) content-box,
+            linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+          opacity: 0;
+          transition: opacity 0.4s ease;
+          z-index: 2;
+          pointer-events: none;
+        }
+
+        // Внутренний блик
+        .logo_glow {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          border-radius: 16px; // Согласуйте с радиусом из glass-effect
+          background: radial-gradient(
+            500px circle at var(--mouse-x) var(--mouse-y),
+            rgba(120, 140, 255, 0.08),
+            transparent 40%
+          );
+          opacity: 0;
+          transition: opacity 0.4s ease;
+          z-index: 1;
+        }
+
+        &:hover {
+          &::before,
+          .logo_glow {
+            opacity: 1;
+          }
+        }
+
         .logo {
           border-radius: 8px;
+          // Лёгкое всплытие картинки в 3D
+          transform: translateZ(12px);
         }
       }
     }

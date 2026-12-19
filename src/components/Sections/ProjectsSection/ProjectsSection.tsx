@@ -79,7 +79,7 @@ export const ProjectsSection = ({ id }: ProjectsSectionProps) => {
     >
       <div className={styles.projects_grid}>
         {isLoading ?
-          <p>Загружаем проекты...</p>
+          <p className={styles.loading}>{t("section.projects.loading")}</p>
         : projects.map((item) => {
             const title = item.title?.[currentLang] ?? item.title?.ru ?? "";
             const description =
